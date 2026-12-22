@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allVerbs, verbsById } from '@/data/verbs';
-import { ACTIVE_BASES, activeVerbs } from '@/data/curriculum';
+import { ACTIVE_BASES, activeVerbs, expertPrompt } from '@/data/curriculum';
 import { gradeAnswer } from '@/lib/grading';
 
 /**
@@ -64,11 +64,11 @@ describe('liste complète du manuel', () => {
 });
 
 describe('lot ouvert aux élèves', () => {
-  it('est exactement : lot 1 (cast…come) + lot 2 (cost…dig), dans l’ordre du manuel', () => {
-    expect(activeVerbs.map((v) => v.base)).toEqual([
-      'cast', 'catch', 'choose', 'cling', 'come',
-      'cost', 'creep', 'cut', 'deal', 'dig',
-    ]);
+  it('ouvre uniquement les verbes configurés, sans doublons, dans l’ordre du manuel', () => {
+    expect(new Set(ACTIVE_BASES).size).toBe(ACTIVE_BASES.length);
+    expect(new Set(activeVerbs.map((v) => v.base))).toEqual(new Set(ACTIVE_BASES));
+    const order = activeVerbs.map((v) => v.order);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   it('transcrit fidèlement le lot 2 (photo : cost, creep, cut, deal, dig)', () => {
@@ -87,8 +87,8 @@ describe('lot ouvert aux élèves', () => {
     expect(activeVerbs).toHaveLength(ACTIVE_BASES.length);
   });
 
-  it('a des réponses sans ambiguïté en mode expert (traductions distinctes)', () => {
-    const translations = activeVerbs.map((v) => v.translation);
+  it('distingue les consignes expertes même si les 119 verbes sont ouverts', () => {
+    const translations = allVerbs.map(expertPrompt);
     expect(new Set(translations).size).toBe(translations.length);
   });
 });

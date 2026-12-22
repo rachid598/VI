@@ -4,61 +4,33 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useReducer,
+  useState,
   type ReactNode,
 } from 'react';
 import type { UserProfile, UserSettings, Verb } from '@/types';
 import { activeVerbs } from '@/data/curriculum';
 import {
   applyAnswer,
+  skipAnswer,
+  recordBossActivity,
   completeSession as completeSessionFn,
   createDefaultProfile,
   decayStreak,
   recordBossScore as recordBossScoreFn,
 } from '@/lib/profile';
-import { loadProfile, saveProfile } from '@/lib/storage';
+import { isTemporary, loadProfile, STORAGE_KEY, updateProfile } from '@/lib/storage';
 
-/**
- * Store global du profil élève : contexte React + useReducer,
- * persisté automatiquement dans le LocalStorage à chaque changement.
- */
-
-type Action =
-  | { type: 'ANSWER'; verb: Verb; correct: boolean; now: number }
-  | { type: 'COMPLETE_SESSION'; perfect: boolean; now: number }
-  | { type: 'BOSS_SCORE'; score: number; now: number }
-  | { type: 'UPDATE_SETTINGS'; settings: Partial<UserSettings> }
-  | { type: 'RESET' };
-
-function reducer(state: UserProfile, action: Action): UserProfile {
-  switch (action.type) {
-    case 'ANSWER':
-      return applyAnswer(state, action.verb, action.correct, activeVerbs, action.now);
-    case 'COMPLETE_SESSION':
-      return completeSessionFn(state, action.perfect, activeVerbs, action.now);
-    case 'BOSS_SCORE':
-      return recordBossScoreFn(state, action.score, activeVerbs, action.now);
-    case 'UPDATE_SETTINGS':
-      return { ...state, settings: { ...state.settings, ...action.settings } };
-    case 'RESET':
-      return createDefaultProfile();
-    default:
-      return state;
-  }
-}
-
-/** Initialisation paresseuse : charge le profil puis fait retomber la flamme si besoin. */
-function init(): UserProfile {
-  const loaded = loadProfile();
+function readCurrent(loaded: UserProfile = loadProfile()): UserProfile {
   const streak = decayStreak(loaded.streak, Date.now());
   return streak === loaded.streak ? loaded : { ...loaded, streak };
 }
 
 interface ProfileContextValue {
   profile: UserProfile;
-  answer: (verb: Verb, correct: boolean) => void;
+  answer: (verb: Verb, correct: boolean | null) => void;
+  startBossActivity: () => void;
   completeSession: (perfect: boolean) => void;
-  recordBossScore: (score: number) => void;
+  recordBossScore: (score: number, bestCombo: number) => void;
   updateSettings: (settings: Partial<UserSettings>) => void;
   reset: () => void;
 }
@@ -66,39 +38,71 @@ interface ProfileContextValue {
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const [profile, dispatch] = useReducer(reducer, undefined, init);
+  const [profile, setProfile] = useState<UserProfile>(() => readCurrent());
 
-  // Persistance automatique
+  // Une lecture ne déclenche jamais de réécriture, même au réveil d'un onglet.
   useEffect(() => {
-    saveProfile(profile);
-  }, [profile]);
+    function refresh() {
+      setProfile(readCurrent());
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === STORAGE_KEY || event.key === null) refresh();
+    }
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
 
-  const answer = useCallback((verb: Verb, correct: boolean) => {
-    dispatch({ type: 'ANSWER', verb, correct, now: Date.now() });
+  const answer = useCallback((verb: Verb, correct: boolean | null) => {
+    const now = Date.now();
+    updateProfile((latest) => correct == null
+      ? skipAnswer(latest, verb, now)
+      : applyAnswer(latest, verb, correct, activeVerbs, now), setProfile);
   }, []);
 
   const completeSession = useCallback((perfect: boolean) => {
-    dispatch({ type: 'COMPLETE_SESSION', perfect, now: Date.now() });
+    if (perfect) updateProfile((p) => completeSessionFn(p, true, activeVerbs, Date.now()), setProfile);
   }, []);
 
-  const recordBossScore = useCallback((score: number) => {
-    dispatch({ type: 'BOSS_SCORE', score, now: Date.now() });
+  const startBossActivity = useCallback(() => {
+    const now = Date.now();
+    updateProfile((p) => recordBossActivity(p, activeVerbs, now), setProfile);
+  }, []);
+
+  const recordBossScore = useCallback((score: number, bestCombo: number) => {
+    if (score > 0) {
+      updateProfile((p) => recordBossScoreFn(p, score, bestCombo, activeVerbs, Date.now()), setProfile);
+    }
   }, []);
 
   const updateSettings = useCallback((settings: Partial<UserSettings>) => {
-    dispatch({ type: 'UPDATE_SETTINGS', settings });
+    updateProfile((p) => ({ ...readCurrent(p), settings: { ...p.settings, ...settings } }), setProfile);
   }, []);
 
   const reset = useCallback(() => {
-    dispatch({ type: 'RESET' });
+    updateProfile(() => createDefaultProfile(), setProfile);
   }, []);
 
   const value = useMemo<ProfileContextValue>(
-    () => ({ profile, answer, completeSession, recordBossScore, updateSettings, reset }),
-    [profile, answer, completeSession, recordBossScore, updateSettings, reset],
+    () => ({ profile, answer, completeSession, startBossActivity, recordBossScore, updateSettings, reset }),
+    [profile, answer, completeSession, startBossActivity, recordBossScore, updateSettings, reset],
   );
 
-  return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
+  return (
+    <ProfileContext.Provider value={value}>
+      {isTemporary() && (
+        <p role="alert" className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-950">
+          Stockage indisponible. Les nouveaux progrès seront perdus à la fermeture de cet onglet.
+        </p>
+      )}
+      {children}
+    </ProfileContext.Provider>
+  );
 }
 
 /** Hook d'accès au profil et aux actions. */

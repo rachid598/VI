@@ -22,13 +22,15 @@ const formLabel: Record<FormKey, string> = {
 };
 
 export function BossRushScreen() {
-  const { profile, recordBossScore } = useProfile();
+  const { profile, startBossActivity, recordBossScore } = useProfile();
   const { navigate } = useNav();
 
   // Uniquement les verbes ouverts aux élèves (data/curriculum.ts).
   const pool = activeVerbs;
   const prevBestRef = useRef(profile.stats.bestBossScore);
   const finalizedRef = useRef(false);
+  const attempted = useRef(false);
+  const bestCombo = useRef(0);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [phase, setPhase] = useState<Phase>('ready');
@@ -55,6 +57,9 @@ export function BossRushScreen() {
   );
 
   const start = () => {
+    prevBestRef.current = Math.max(prevBestRef.current, profile.stats.bestBossScore, score);
+    bestCombo.current = 0;
+    attempted.current = false;
     setPhase('playing');
     setTimeLeft(BOSS_DURATION_SEC);
     setMaxHp(BOSS_MAX_HP);
@@ -80,7 +85,7 @@ export function BossRushScreen() {
     if (phase === 'playing' && timeLeft === 0 && !finalizedRef.current) {
       finalizedRef.current = true;
       setPhase('over');
-      recordBossScore(score);
+      if (attempted.current) recordBossScore(score, bestCombo.current);
     }
   }, [phase, timeLeft, score, recordBossScore]);
 
@@ -89,23 +94,24 @@ export function BossRushScreen() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (phase !== 'playing' || !question) return;
+    if (phase !== 'playing' || !timeLeft || !question || !answer.trim()) return;
+    if (!attempted.current) {
+      attempted.current = true;
+      startBossActivity();
+    }
     const correct = isFormCorrect(question.verb, question.form, answer);
 
     if (correct) {
       setScore((s) => s + 1);
-      setCombo((c) => c + 1);
-      setHp((current) => {
-        const next = current - 1;
-        if (next <= 0) {
-          // Boss vaincu -> nouveau boss plus résistant
-          setBossesDefeated((b) => b + 1);
-          const newMax = maxHp + 2;
-          setMaxHp(newMax);
-          return newMax;
-        }
-        return next;
-      });
+      setCombo(combo + 1);
+      bestCombo.current = Math.max(bestCombo.current, combo + 1);
+      if (hp === 1) {
+        setBossesDefeated((b) => b + 1);
+        setMaxHp(maxHp + 2);
+        setHp(maxHp + 2);
+      } else {
+        setHp(hp - 1);
+      }
       setFeedback({ correct: true, expected: canonicalForm(question.verb, question.form) });
     } else {
       setCombo(0);
@@ -149,7 +155,7 @@ export function BossRushScreen() {
   }
 
   if (phase === 'over') {
-    const isRecord = score > prevBestRef.current;
+    const isRecord = score > prevBestRef.current && score >= profile.stats.bestBossScore;
     return (
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center gap-4 px-6 text-center">
         <div className="anim-pop text-7xl">{isRecord ? '🏅' : '💥'}</div>
@@ -166,7 +172,7 @@ export function BossRushScreen() {
           </div>
           <div className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
             <div className="text-2xl font-black text-amber-300">
-              {Math.max(prevBestRef.current, score)}
+              {Math.max(prevBestRef.current, score, profile.stats.bestBossScore)}
             </div>
             <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Record</div>
           </div>
@@ -250,11 +256,13 @@ export function BossRushScreen() {
           spellCheck={false}
           autoComplete="off"
           placeholder="Réponse…"
+          aria-label="Réponse au défi"
           className="w-full rounded-2xl bg-night-800 px-4 py-3 text-center text-lg font-bold text-white outline-none ring-2 ring-white/10 transition placeholder:text-slate-600 focus:ring-brand-400"
         />
         <button
           type="submit"
-          className="mt-3 w-full rounded-2xl bg-brand-500 py-3.5 text-base font-black text-white shadow-lg transition-transform active:scale-[0.98]"
+          disabled={!answer.trim()}
+          className="mt-3 w-full rounded-2xl bg-brand-500 py-3.5 text-base font-black text-white shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           Frapper&nbsp;!
         </button>

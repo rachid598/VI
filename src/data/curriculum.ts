@@ -29,3 +29,14 @@ export const ACTIVE_BASES: readonly VerbBase[] = [
 export const activeVerbs: Verb[] = allVerbs.filter((verb) =>
   (ACTIVE_BASES as readonly string[]).includes(verb.base),
 );
+
+/** Distinguer les traductions identiques sans modifier le texte du manuel. */
+export function expertPrompt(verb: Verb): string {
+  switch (verb.base) {
+    case 'fly': return 'voler dans les airs';
+    case 'steal': return 'voler, dérober';
+    case 'hit': return 'frapper (commence par h)';
+    case 'strike': return 'frapper (commence par s)';
+    default: return verb.translation;
+  }
+}

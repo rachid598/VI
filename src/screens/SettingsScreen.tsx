@@ -114,7 +114,7 @@ export function SettingsScreen() {
       </button>
 
       <p className="mt-8 text-center text-[11px] leading-relaxed text-slate-500">
-        Verbes Héros — 100 % hors-ligne, aucune donnée envoyée.
+        Verbes Héros 1.1.0 · Disponible hors connexion.
         <br />
         Ta progression est enregistrée sur cet appareil uniquement.
       </p>

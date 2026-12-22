@@ -27,7 +27,7 @@ export function FeedbackCard({ verb, graded, showPhonetics, sound }: FeedbackCar
     >
       <div className="mb-3 flex items-center gap-2 text-base font-black" style={{ color: accent }}>
         {ok ? <Check size={20} /> : <X size={20} />}
-        {ok ? 'Bravo !' : 'Presque… mémorise :'}
+        {graded.skipped ? 'À revoir dans une minute' : ok ? 'Bravo !' : 'Presque… mémorise'}
       </div>
 
       <div className="flex flex-col gap-2">

@@ -94,7 +94,7 @@ export interface VerbProgress {
 /** Identifiants des badges déblocables. */
 export type BadgeId =
   | 'infaillible'  // un entraînement réussi sans aucune faute
-  | 'flash'        // score élevé en mode Boss Rush
+  | 'flash'        // série sans erreur en mode Boss Rush
   | 'perseverant'  // streak de plusieurs jours consécutifs
   | 'polyglotte'   // tous les verbes ouverts maîtrisés
   | 'marathonien'; // grand nombre de réponses cumulées
@@ -146,6 +146,8 @@ export interface UserProfile {
   stats: {
     totalAnswers: number;
     totalCorrect: number;
+    totalSkipped: number;
+    bestBossCombo: number;
     /** Meilleur score obtenu en mode Boss Rush. */
     bestBossScore: number;
   };
@@ -191,6 +193,7 @@ export interface GradedForm {
 /** Résultat complet de la correction d'une réponse. */
 export interface GradedAnswer {
   verbId: string;
+  skipped?: boolean;
   /** true seulement si TOUTES les formes demandées sont justes. */
   correct: boolean;
   forms: GradedForm[];
@@ -198,9 +201,9 @@ export interface GradedAnswer {
 
 /**
  * Type de session : « training » (dans l'ordre du manuel) ou
- * « revision » (ordre aléatoire). Les deux piochent dans les verbes ouverts.
+ * « revision » (ordre aléatoire). « daily » limite la séance aux rappels échus et aux nouveautés.
  */
-export type TrainingSource = 'training' | 'revision';
+export type TrainingSource = 'training' | 'revision' | 'daily';
 
 /**
  * État transitoire d'une session d'entraînement.
@@ -213,10 +216,11 @@ export interface TrainingSession {
   /** Index de la question courante dans `queue`. */
   position: number;
   answeredCount: number;
+  skippedCount: number;
   correctCount: number;
   /** ids des verbes réussis au moins une fois (= progression réelle). */
   cleared: string[];
-  /** Nombre de verbes distincts à réussir pour terminer la session. */
+  /** Nombre de verbes distincts de la séance. */
   totalUnique: number;
   /** true tant qu'aucune faute n'a été commise (badge « Infaillible »). */
   perfect: boolean;

@@ -2,15 +2,12 @@ import type { FormAnswer, FormKey, GradedAnswer, GradedForm, Question, Verb } fr
 
 /**
  * Normalise une saisie pour la comparaison :
- * minuscules, sans espaces superflus, sans "to " initial ni apostrophes.
+ * La particule « to » est facultative à l'infinitif uniquement.
+ * Une apostrophe à l'intérieur d'un mot reste une erreur d'orthographe.
  */
-export function normalize(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/^to\s+/, '')
-    .replace(/['’"]/g, '')
-    .replace(/\s+/g, ' ');
+export function normalize(input: string, form: FormKey = 'base'): string {
+  const value = input.toLowerCase().trim().replace(/\s+/g, ' ');
+  return form === 'base' ? value.replace(/^to /, '') : value;
 }
 
 /** Réponse canonique d'une forme (ex. "was / were" pour le prétérit de be). */
@@ -30,13 +27,13 @@ export function acceptedAnswers(verb: Verb, form: FormKey): string[] {
     .split(/[/,]/)
     .map((s) => s.trim())
     .filter(Boolean);
-  const all = [...explicit, ...derived, canonical].map(normalize);
+  const all = [...explicit, ...derived, canonical].map((s) => normalize(s, form));
   return Array.from(new Set(all));
 }
 
 /** Une saisie est-elle correcte pour cette forme ? */
 export function isFormCorrect(verb: Verb, form: FormKey, given: string): boolean {
-  return acceptedAnswers(verb, form).includes(normalize(given));
+  return acceptedAnswers(verb, form).includes(normalize(given, form));
 }
 
 function gradeForm(verb: Verb, form: FormKey, given: string): GradedForm {

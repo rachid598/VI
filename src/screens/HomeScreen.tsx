@@ -1,6 +1,7 @@
 import { Flame, Zap, Trophy, Swords, Shuffle, ChevronRight } from 'lucide-react';
 import { StatPill } from '@/components/StatPill';
 import { PracticeCard } from '@/components/PracticeCard';
+import { DailyReview } from '@/components/DailyReview';
 import { ModeSelector } from '@/components/ModeSelector';
 import { activeVerbs } from '@/data/curriculum';
 import { useProfile } from '@/store/profile';
@@ -37,26 +38,7 @@ export function HomeScreen() {
         </div>
       </header>
 
-      {/* Bannière Boss Rush */}
-      <section className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 to-[#7c3aed] p-5 shadow-xl ring-1 ring-white/10">
-        <div className="flex items-center gap-3">
-          <Swords size={28} className="text-white" />
-          <div className="flex-1">
-            <h2 className="text-lg font-black text-white">Boss Rush</h2>
-            <p className="text-xs text-brand-100">
-              60 secondes pour vaincre le boss. Enchaîne les bonnes réponses&nbsp;!
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate({ name: 'boss' })}
-          disabled={activeVerbs.length === 0}
-          className="mt-4 w-full rounded-2xl bg-white/95 py-3 text-sm font-black text-brand-700 shadow-md transition-transform active:scale-[0.98]"
-        >
-          Lancer un défi
-        </button>
-      </section>
+      <DailyReview onStart={() => navigate({ name: 'training', source: 'daily' })} />
 
       {/* Sélecteur de mode d'entraînement */}
       <div className="mb-6">
@@ -98,10 +80,26 @@ export function HomeScreen() {
           </div>
           <ChevronRight size={22} className="shrink-0 text-slate-500" />
         </button>
+
+        <button
+          type="button"
+          onClick={() => navigate({ name: 'boss' })}
+          disabled={activeVerbs.length === 0}
+          className="flex w-full items-center gap-3 rounded-3xl bg-white/5 p-4 text-left ring-1 ring-white/10 enabled:hover:bg-white/10 disabled:opacity-60"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15">
+            <Swords size={22} className="text-amber-300" />
+          </span>
+          <span className="flex-1">
+            <span className="block text-base font-extrabold text-white">Boss Rush</span>
+            <span className="block text-xs text-slate-400">Lancer un défi de 60 secondes</span>
+          </span>
+          <ChevronRight className="text-slate-500" size={22} />
+        </button>
       </section>
 
       <p className="mt-8 text-center text-[11px] leading-relaxed text-slate-500">
-        Un peu chaque jour et les verbes irréguliers n'auront plus de secrets&nbsp;! 💪
+        Trois réussites espacées pour maîtriser un verbe. Tu peux aussi t’entraîner entre les rappels.
       </p>
     </div>
   );

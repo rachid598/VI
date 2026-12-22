@@ -29,7 +29,7 @@ export const badges: BadgeDefinition[] = [
   {
     id: 'marathonien',
     label: 'Marathonien',
-    description: 'Réponds à 100 questions au total.',
+    description: 'Donne 100 réponses en entraînement ou en révision.',
     emoji: '🏃',
   },
 ];

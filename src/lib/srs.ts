@@ -28,10 +28,18 @@ function statusFor(correctStreak: number, totalAttempts: number): MasteryStatus 
 
 /**
  * Met à jour la progression d'un verbe après une réponse.
- * - Bonne réponse : la boîte monte, le prochain rappel est plus lointain.
+ * - Seule une réussite à échéance fait avancer la boîte et la maîtrise.
  * - Mauvaise réponse : la boîte retombe à 0 → le verbe réapparaît vite.
  */
 export function reviewVerb(progress: VerbProgress, correct: boolean, now: number): VerbProgress {
+  if (correct && !isDue(progress, now)) {
+    return {
+      ...progress,
+      totalAttempts: progress.totalAttempts + 1,
+      totalCorrect: progress.totalCorrect + 1,
+      lastSeen: now,
+    };
+  }
   const correctStreak = correct ? progress.correctStreak + 1 : 0;
   const box = correct ? Math.min(progress.box + 1, MAX_BOX) : 0;
   const totalAttempts = progress.totalAttempts + 1;
@@ -50,9 +58,21 @@ export function reviewVerb(progress: VerbProgress, correct: boolean, now: number
   };
 }
 
+/** Une demande de correction programme un rappel sans ajouter de tentative. */
+export function skipVerb(progress: VerbProgress, now: number): VerbProgress {
+  return {
+    ...progress,
+    status: 'learning',
+    box: 0,
+    correctStreak: 0,
+    lastSeen: now,
+    nextReview: now + REVIEW_INTERVALS_MS[0]!,
+  };
+}
+
 /** Un verbe est « dû » s'il n'a jamais été vu ou si son rappel est arrivé. */
 export function isDue(progress: VerbProgress | undefined, now: number): boolean {
-  if (!progress) return true;
+  if (!progress || progress.status === 'new') return true;
   return progress.nextReview <= now;
 }
 

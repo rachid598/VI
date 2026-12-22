@@ -65,11 +65,11 @@ describe('srs (Leitner)', () => {
     expect(p.nextReview).toBe(T0 + REVIEW_INTERVALS_MS[1]!);
   });
 
-  it('marque « maîtrisé » après 3 succès d’affilée', () => {
+  it('marque « maîtrisé » après 3 succès aux échéances', () => {
     let p = createProgress('x');
     p = reviewVerb(p, true, T0);
-    p = reviewVerb(p, true, T0);
-    p = reviewVerb(p, true, T0);
+    p = reviewVerb(p, true, p.nextReview);
+    p = reviewVerb(p, true, p.nextReview);
     expect(p.status).toBe('mastered');
     expect(p.correctStreak).toBe(3);
     expect(p.box).toBe(3);
@@ -104,8 +104,8 @@ describe('profile — réponses & XP', () => {
   it('ajoute le bonus de maîtrise (3 succès)', () => {
     let p = createDefaultProfile(T0);
     p = applyAnswer(p, go, true, allVerbs, T0);
-    p = applyAnswer(p, go, true, allVerbs, T0);
-    p = applyAnswer(p, go, true, allVerbs, T0);
+    p = applyAnswer(p, go, true, allVerbs, p.progress[go.id].nextReview);
+    p = applyAnswer(p, go, true, allVerbs, p.progress[go.id].nextReview);
     expect(p.progress[go.id]?.status).toBe('mastered');
     expect(p.xp).toBe(10 + 10 + 10 + 25); // 3 bonnes réponses + bonus
   });
@@ -146,13 +146,13 @@ describe('profile — badges', () => {
 
   it('débloque « polyglotte » quand tous les verbes ouverts sont maîtrisés', () => {
     let p = createDefaultProfile(T0);
-    for (const v of activeVerbs) {
-      p = applyAnswer(p, v, true, activeVerbs, T0);
-      p = applyAnswer(p, v, true, activeVerbs, T0);
-      expect(p.badges.polyglotte).toBeNull(); // pas encore : il reste des verbes
-      p = applyAnswer(p, v, true, activeVerbs, T0);
+    for (let round = 0; round < 3; round++) {
+      expect(p.badges.polyglotte).toBeNull();
+      for (const v of activeVerbs) {
+        p = applyAnswer(p, v, true, activeVerbs, p.progress[v.id]?.nextReview ?? T0);
+      }
     }
-    expect(p.badges.polyglotte).not.toBeNull();
+    expect(p.badges.polyglotte != null).toBe(activeVerbs.length > 0);
   });
 });
 

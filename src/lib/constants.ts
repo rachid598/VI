@@ -42,6 +42,6 @@ export const SESSION_REQUEUE_GAP = 3;
 /** Seuils de déblocage des badges. */
 export const BADGE_THRESHOLDS = {
   perseverantStreak: 3, // jours consécutifs
-  flashBossScore: 10, // bonnes réponses en Boss Rush
+  flashBossCombo: 10, // bonnes réponses consécutives en Boss Rush
   marathonienAnswers: 100, // réponses cumulées
 } as const;

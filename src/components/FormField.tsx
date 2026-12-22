@@ -8,6 +8,7 @@ interface FormFieldProps {
   disabled?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
+  last: boolean;
 }
 
 const ringByStatus: Record<FieldStatus, string> = {
@@ -25,6 +26,7 @@ export function FormField({
   disabled = false,
   placeholder,
   autoFocus = false,
+  last,
 }: FormFieldProps) {
   return (
     <label className="block">
@@ -43,7 +45,13 @@ export function FormField({
         autoCorrect="off"
         spellCheck={false}
         autoComplete="off"
-        enterKeyHint="done"
+        enterKeyHint={last ? 'done' : 'next'}
+        onKeyDown={(event) => {
+          if (last || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          const fields = event.currentTarget.form?.querySelectorAll('input');
+          if (fields) fields[Array.from(fields).indexOf(event.currentTarget) + 1]?.focus();
+        }}
         className={`w-full rounded-2xl bg-night-800 px-4 py-3 text-lg font-bold text-white outline-none ring-2 transition placeholder:text-slate-600 disabled:opacity-90 ${ringByStatus[status]}`}
       />
     </label>

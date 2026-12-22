@@ -6,6 +6,33 @@ mode Boss Rush, XP, flammes (streak) et badges.
 
 > 🇬🇧 Variété de référence : **anglais britannique**.
 
+## Version 1.1.0
+
+**Révision du jour** présente les rappels échus, du plus ancien au plus récent,
+puis les verbes encore inconnus, dans la limite de 15 par séance. Chaque verbe
+apparaît une fois par séance. S'il reste des verbes, « Continuer la révision »
+ouvre la suite. L'accueil se réactive à la prochaine échéance.
+
+- Trois réussites espacées donnent la maîtrise. Après une première réussite,
+  les rappels sont prévus à 10 minutes, puis à 1, 3, 7 et 30 jours. Une réussite
+  avant l'heure rapporte des XP sans repousser le rappel. Une erreur ou
+  « Je ne sais pas » programme un rappel dans une minute.
+- Les modes libres « Verbes de la leçon » et « Révision mélangée » restent
+  disponibles. Entrée passe au champ suivant. Une saisie incomplète ne valide
+  rien. « Je ne sais pas » montre la correction et figure hors score au bilan.
+  Seul l'infinitif accepte la particule « to ».
+- Boss Rush actualise le record à chaque partie. Flash demande dix succès
+  consécutifs dans la même manche. La première vraie tentative active la flamme.
+- Le profil local conserve la clé `vi.profile` et le schéma 1. Les compteurs
+  de questions passées et de meilleure série Boss commencent à zéro pour les
+  anciennes sauvegardes. Les résultats, rappels, réglages et badges restent acquis.
+  Chaque action relit le profil partagé entre onglets et utilise Web Locks si
+  disponible. Aucun serveur de comptes n'est requis.
+
+Pour actualiser une installation existante, fermer les anciens onglets et
+rouvrir le site sur le même appareil et le même navigateur, sans effacer les
+données. La version installée apparaît dans Réglages.
+
 ## 🎓 Programme de la classe (pour l'enseignant)
 
 La liste complète du manuel (**119 verbes**, « Précis grammatical n°27 »,
@@ -21,7 +48,7 @@ export const ACTIVE_BASES = [
 ```
 
 Pour ouvrir de nouveaux verbes, ajoute leurs infinitifs à cette liste puis
-déploie : entraînement, révision mélangée, Boss Rush et badges suivent
+déploie : entraînement, révision du jour, révision mélangée, Boss Rush et badges suivent
 automatiquement. Les lots s'additionnent (les élèves révisent aussi les
 anciens) ; pour ne garder que le dernier, supprime les lignes précédentes.
 Une faute de frappe fait échouer le build (le site en ligne reste alors

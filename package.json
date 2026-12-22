@@ -1,7 +1,7 @@
 {
   "name": "verbes-irreguliers",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "PWA de révision des verbes irréguliers anglais pour collégiens français.",
   "scripts": {

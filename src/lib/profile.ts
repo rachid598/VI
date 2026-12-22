@@ -1,5 +1,5 @@
 import type { BadgeId, StreakState, UserProfile, Verb } from '@/types';
-import { createProgress, isMastered, reviewVerb } from './srs';
+import { createProgress, isMastered, reviewVerb, skipVerb } from './srs';
 import {
   BADGE_THRESHOLDS,
   DAY,
@@ -32,7 +32,7 @@ export function createDefaultProfile(now: number = Date.now()): UserProfile {
       polyglotte: null,
       marathonien: null,
     },
-    stats: { totalAnswers: 0, totalCorrect: 0, bestBossScore: 0 },
+    stats: { totalAnswers: 0, totalCorrect: 0, totalSkipped: 0, bestBossScore: 0, bestBossCombo: 0 },
     settings: { sound: true, showPhonetics: true, reduceMotion: false, guessInfinitive: false },
   };
 }
@@ -105,7 +105,7 @@ export function evaluateBadges(
   };
 
   if (profile.streak.current >= BADGE_THRESHOLDS.perseverantStreak) unlock('perseverant');
-  if (profile.stats.bestBossScore >= BADGE_THRESHOLDS.flashBossScore) unlock('flash');
+  if (profile.stats.bestBossCombo >= BADGE_THRESHOLDS.flashBossCombo) unlock('flash');
   if (profile.stats.totalAnswers >= BADGE_THRESHOLDS.marathonienAnswers) unlock('marathonien');
 
   const allMastered =
@@ -150,6 +150,15 @@ export function applyAnswer(
   return { ...updated, badges: evaluateBadges(updated, verbs, now) };
 }
 
+export function skipAnswer(profile: UserProfile, verb: Verb, now: number): UserProfile {
+  const prev = profile.progress[verb.id] ?? createProgress(verb.id);
+  return {
+    ...profile,
+    stats: { ...profile.stats, totalSkipped: profile.stats.totalSkipped + 1 },
+    progress: { ...profile.progress, [verb.id]: skipVerb(prev, now) },
+  };
+}
+
 /** Fin d'un entraînement : bonus d'XP et badge « Infaillible » si sans faute. */
 export function completeSession(
   profile: UserProfile,
@@ -169,20 +178,30 @@ export function completeSession(
 }
 
 /**
- * Enregistre un score de Boss Rush : garde le meilleur, crédite de l'XP
- * (mode arcade, distinct de la répétition espacée) et compte l'activité du jour.
+ * L'activité d'une manche commence à la première réponse, même incorrecte.
+ * Elle est indépendante du score final et de la répétition espacée.
  */
+export function recordBossActivity(profile: UserProfile, verbs: Verb[], now: number): UserProfile {
+  const updated = { ...profile, streak: registerActivity(profile.streak, now) };
+  return { ...updated, badges: evaluateBadges(updated, verbs, now) };
+}
+
 export function recordBossScore(
   profile: UserProfile,
   score: number,
+  bestCombo: number,
   verbs: Verb[],
   now: number,
 ): UserProfile {
+  if (score === 0) return profile;
   const updated: UserProfile = {
     ...profile,
     xp: profile.xp + score * XP_PER_BOSS_HIT,
-    streak: registerActivity(profile.streak, now),
-    stats: { ...profile.stats, bestBossScore: Math.max(profile.stats.bestBossScore, score) },
+    stats: {
+      ...profile.stats,
+      bestBossScore: Math.max(profile.stats.bestBossScore, score),
+      bestBossCombo: Math.max(profile.stats.bestBossCombo, bestCombo),
+    },
   };
   return { ...updated, badges: evaluateBadges(updated, verbs, now) };
 }

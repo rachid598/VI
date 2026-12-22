@@ -3,7 +3,7 @@ import { createDefaultProfile, SCHEMA_VERSION } from './profile';
 
 /** Persistance du profil élève dans le LocalStorage (aucun backend). */
 
-const STORAGE_KEY = 'vi.profile';
+export const STORAGE_KEY = 'vi.profile';
 
 export interface StorageBackend {
   getItem(key: string): string | null;
@@ -11,31 +11,19 @@ export interface StorageBackend {
   removeItem(key: string): void;
 }
 
-/**
- * Renvoie un backend sûr : le vrai localStorage s'il est disponible,
- * sinon un stockage mémoire (navigation privée, quota, SSR…).
- */
-export function getDefaultBackend(): StorageBackend {
+// Si le stockage est bloqué ou plein, garder une copie pour cette page.
+let temporary: UserProfile | undefined;
+
+export function isTemporary(): boolean {
+  return temporary !== undefined;
+}
+
+function readStorage(): StorageBackend | undefined {
   try {
-    if (typeof localStorage !== 'undefined') {
-      const testKey = '__vi_test__';
-      localStorage.setItem(testKey, '1');
-      localStorage.removeItem(testKey);
-      return localStorage;
-    }
+    return typeof localStorage !== 'undefined' ? localStorage : undefined;
   } catch {
-    /* on retombe sur la mémoire */
+    return undefined;
   }
-  const mem = new Map<string, string>();
-  return {
-    getItem: (k) => mem.get(k) ?? null,
-    setItem: (k, v) => {
-      mem.set(k, v);
-    },
-    removeItem: (k) => {
-      mem.delete(k);
-    },
-  };
 }
 
 /**
@@ -57,31 +45,77 @@ function withDefaults(data: UserProfile): UserProfile {
 }
 
 /** Charge le profil (ou en crée un neuf si absent/corrompu). */
-export function loadProfile(backend: StorageBackend = getDefaultBackend()): UserProfile {
-  const raw = backend.getItem(STORAGE_KEY);
-  if (!raw) return createDefaultProfile();
+export function loadProfile(backend?: StorageBackend): UserProfile {
+  if (!backend && temporary) return temporary;
+  let raw: string | null;
   try {
-    const parsed = JSON.parse(raw) as UserProfile;
-    if (!parsed || typeof parsed !== 'object') return createDefaultProfile();
-    return withDefaults(parsed);
+    raw = (backend ?? readStorage())?.getItem(STORAGE_KEY) ?? null;
   } catch {
-    return createDefaultProfile();
+    // Une lecture interdite ne doit jamais provoquer l'écrasement du profil.
+    return (temporary ??= createDefaultProfile());
   }
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as UserProfile;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return withDefaults(parsed);
+    } catch {
+      // Profil illisible.
+    }
+  }
+  return createDefaultProfile();
 }
 
-/** Sauvegarde le profil (échec silencieux si quota dépassé). */
-export function saveProfile(
-  profile: UserProfile,
-  backend: StorageBackend = getDefaultBackend(),
+export function saveProfile(profile: UserProfile, backend?: StorageBackend): void {
+  if (!backend && temporary) {
+    temporary = profile;
+    return;
+  }
+  const store = backend ?? readStorage();
+  if (store) {
+    try {
+      store.setItem(STORAGE_KEY, JSON.stringify(profile));
+      return;
+    } catch {
+      // Quota dépassé : on conserve la dernière copie lisible.
+    }
+  }
+  temporary = profile;
+}
+
+export function clearProfile(backend?: StorageBackend): void {
+  (backend ?? readStorage())?.removeItem(STORAGE_KEY);
+  if (!backend) temporary = undefined;
+}
+
+/**
+ * Relire sous verrou, puis appliquer uniquement l'action locale. Les onglets
+ * sans Web Locks gardent la relecture synchrone juste avant l'écriture.
+ */
+export function updateProfile(
+  change: (latest: UserProfile) => UserProfile,
+  publish: (result: UserProfile) => void,
+  backend?: StorageBackend,
 ): void {
+  const commit = () => {
+    const next = change(loadProfile(backend));
+    saveProfile(next, backend);
+    publish(next);
+  };
+  // Un contexte privé peut interdire l'accès aux verrous ou au stockage.
   try {
-    backend.setItem(STORAGE_KEY, JSON.stringify(profile));
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+      let entered = false;
+      void navigator.locks.request(STORAGE_KEY, () => {
+        entered = true;
+        commit();
+      }).catch((error: unknown) => {
+        if (entered) throw error;
+        commit();
+      });
+      return;
+    }
   } catch {
-    /* quota / mode privé : on ignore */
+    // Même relecture si l'accès à navigator.locks est refusé.
   }
-}
-
-/** Efface le profil (réinitialisation). */
-export function clearProfile(backend: StorageBackend = getDefaultBackend()): void {
-  backend.removeItem(STORAGE_KEY);
+  commit();
 }

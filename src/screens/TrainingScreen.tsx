@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Volume2, X } from 'lucide-react';
-import type { FormAnswer, FormKey, GradedAnswer, TrainingSession, TrainingSource } from '@/types';
-import { activeVerbs } from '@/data/curriculum';
+import type { FormKey, GradedAnswer, TrainingSession, TrainingSource } from '@/types';
+import { activeVerbs, expertPrompt } from '@/data/curriculum';
 import { useProfile } from '@/store/profile';
 import { useNav } from '@/store/navigation';
 import { createSession, currentQuestion, submitAnswer } from '@/lib/session';
@@ -35,7 +35,8 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
   const isRevision = source === 'revision';
   // Mode expert : n'afficher que le français, deviner les 3 formes.
   const prompted = profile.settings.guessInfinitive ? 'all' : 'both';
-  const title = isRevision ? 'Révision mélangée' : 'Entraînement';
+  const isDaily = source === 'daily';
+  const title = isDaily ? 'Révision du jour' : isRevision ? 'Révision mélangée' : 'Entraînement';
 
   // Les élèves ne travaillent que sur les verbes ouverts (data/curriculum.ts).
   const buildSession = () =>
@@ -54,6 +55,7 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
   const [session, setSession] = useState<TrainingSession>(buildSession);
   const [inputs, setInputs] = useState<Record<FormKey, string>>(emptyAnswers);
   const [graded, setGraded] = useState<GradedAnswer | null>(null);
+  const [missing, setMissing] = useState(false);
 
   const question = currentQuestion(session);
 
@@ -91,10 +93,22 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
       return;
     }
     if (!question) return;
-    const res = submitAnswer(session, inputs as FormAnswer);
+    const empty = formsForPrompt(question.prompted).findIndex((key) => !inputs[key].trim());
+    if (empty >= 0) {
+      setMissing(true);
+      e.currentTarget.querySelectorAll('input')[empty]?.focus();
+      return;
+    }
+    respond(false);
+  }
+
+  function respond(skip: boolean) {
+    if (!question || graded || nextSessionRef.current) return;
+    setMissing(false);
+    const res = submitAnswer(session, skip ? null : inputs);
     nextSessionRef.current = res.session;
     setGraded(res.graded);
-    answer(question.verb, res.graded.correct);
+    answer(question.verb, skip ? null : res.graded.correct);
   }
 
   if (session.finished) {
@@ -103,6 +117,8 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
         perfect={session.perfect}
         correct={session.correctCount}
         total={session.answeredCount}
+        skipped={session.skippedCount}
+        daily={isDaily}
         xpGained={Math.max(0, profile.xp - startXpRef.current)}
         title={title}
         onReplay={restart}
@@ -121,7 +137,8 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
     if (!graded) return 'idle';
     return graded.forms.find((f) => f.form === form)?.correct ? 'correct' : 'wrong';
   };
-  const progress = session.totalUnique > 0 ? (session.cleared.length / session.totalUnique) * 100 : 0;
+  const done = isDaily ? session.position : session.cleared.length + session.skippedCount;
+  const progress = session.totalUnique > 0 ? (done / session.totalUnique) * 100 : 0;
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pb-8 pt-6">
@@ -137,9 +154,11 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
         </button>
         <ProgressBar value={progress} />
         <span className="w-12 shrink-0 text-right text-xs font-black text-slate-400">
-          {session.cleared.length}/{session.totalUnique}
+          {done}/{session.totalUnique}
         </span>
       </div>
+
+      {isDaily && <h1 className="mb-2 text-center text-lg font-black">{title}</h1>}
 
       {/* Consigne */}
       <p className="mb-4 text-center text-sm font-semibold text-slate-400">
@@ -165,7 +184,7 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
             <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
               Verbe français
             </div>
-            <div className="mt-1 text-3xl font-black text-brand-200">{verb.translation}</div>
+            <div className="mt-1 text-3xl font-black text-brand-200">{expertPrompt(verb)}</div>
           </>
         ) : (
           <>
@@ -197,12 +216,22 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
             key={`${form}-${session.position}`}
             label={FIELD[form].label}
             value={inputs[form]}
-            onChange={(value) => setInputs((prev) => ({ ...prev, [form]: value }))}
+            onChange={(value) => {
+              setMissing(false);
+              setInputs((prev) => ({ ...prev, [form]: value }));
+            }}
             status={statusFor(form)}
             disabled={graded !== null}
             autoFocus={index === 0}
+            last={index === askedForms.length - 1}
           />
         ))}
+
+        {missing && (
+          <p role="alert" className="text-center text-sm text-amber-200">
+            Complète chaque forme ou choisis « Je ne sais pas ».
+          </p>
+        )}
 
         {graded && (
           <FeedbackCard
@@ -220,6 +249,12 @@ export function TrainingScreen({ source }: TrainingScreenProps) {
         >
           {graded ? 'Continuer' : 'Valider'}
         </button>
+        {!graded && (
+          <button type="button" onClick={() => respond(true)}
+            className="rounded-xl py-2 text-sm font-bold text-brand-200 hover:bg-white/5">
+            Je ne sais pas
+          </button>
+        )}
       </form>
     </div>
   );
